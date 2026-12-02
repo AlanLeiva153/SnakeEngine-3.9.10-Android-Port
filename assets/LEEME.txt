@@ -1,0 +1,16 @@
+Aqui van los assets del juego, con la MISMA estructura que la carpeta "assets" del repositorio de Snake Engine:
+
+  assets/
+    fonts/      vcr.ttf, pixel.otf, Quantico-Bold.ttf, Inconsolata-Black.ttf, FunkinLingLong.otf ...
+    preload/    images/, data/, characters/, stages/, sounds/, music/, videos/ ...
+    shared/     images/, weeks/, sounds/, music/ ...
+    songs/      bopeebo/Inst.ogg, bopeebo/Voices.ogg ...
+
+- Imagenes: .png (con sus .xml y .t3s, tal cual vienen en el repositorio).
+- Audio: .ogg
+- Fuentes: .ttf / .otf (el juego pide .bcfnt; el port usa el .ttf/.otf con el mismo nombre).
+- Videos: .mp4 (todavia no se reproducen en esta version; ver LEEME.md).
+
+IMPORTANTE: tienen que ser los archivos de verdad. En el repositorio de Snake Engine los .ogg estan en
+Git LFS: si copias solo el "puntero" (un archivo de texto de ~130 bytes) no va a sonar nada.
+Puedes borrar este LEEME.txt cuando pongas tus archivos.
