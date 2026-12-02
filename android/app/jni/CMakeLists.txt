@@ -1,0 +1,5 @@
+# Android: SDL2 (descargado por tools/fetch_deps.sh en jni/SDL) + el juego (CMakeLists.txt de la raiz)
+cmake_minimum_required(VERSION 3.16)
+project(SnakeEngineAndroid C CXX)
+add_subdirectory(SDL)
+add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/../../.. snake_engine)

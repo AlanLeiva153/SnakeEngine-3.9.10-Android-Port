@@ -1,0 +1,82 @@
+apply plugin: 'com.android.application'
+
+// Version de la app (sube versionCode cada vez que publiques una nueva)
+def appVersionCode = 1
+def appVersionName = "1.0"
+
+android {
+    namespace "com.snakeengine.mobile"
+    compileSdk 34
+    ndkVersion project.findProperty('ndkVersion') ?: "26.3.11579264"
+
+    defaultConfig {
+        applicationId "com.snakeengine.mobile"
+        minSdk 21
+        targetSdk 34
+        versionCode appVersionCode
+        versionName appVersionName
+        externalNativeBuild {
+            cmake {
+                arguments "-DANDROID_STL=c++_shared", "-DANDROID_PLATFORM=android-21"
+                cppFlags "-fexceptions", "-frtti"
+                abiFilters 'arm64-v8a', 'armeabi-v7a'
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            // se firma con la llave de depuracion para poder instalarlo directo
+            signingConfig signingConfigs.debug
+        }
+    }
+
+    externalNativeBuild {
+        cmake {
+            path 'jni/CMakeLists.txt'
+        }
+    }
+
+    sourceSets.main {
+        // los assets del juego (carpeta assets/ de la raiz) + el indice para listar carpetas
+        assets.srcDirs = ['../../assets', "$buildDir/generated/romfs_index"]
+        // las clases Java de SDL2 vienen de la copia descargada
+        java.srcDirs = ['src/main/java', 'jni/SDL/android-project/app/src/main/java']
+    }
+
+    androidResources {
+        // sin comprimir: el juego lee audio e imagenes con acceso directo dentro del APK
+        noCompress 'ogg', 'png', 'mp4', 'json', 'xml', 'lua', 'txt', 'ttf', 'otf', 't3s', 'wav', 'snaky', 't3x', 'adp', 'jpg', 'frag', 'vert', 'hx'
+        ignoreAssetsPattern '!.gitkeep:!.git:!.DS_Store:!thumbs.db:!desktop.ini'
+    }
+
+    lint {
+        abortOnError false
+    }
+}
+
+// Lista de todos los archivos de assets/ (Android no deja listar carpetas dentro del APK)
+task genRomfsIndex {
+    def src = file('../../assets')
+    def out = file("$buildDir/generated/romfs_index/_romfs_index.txt")
+    inputs.dir(src).optional()
+    outputs.file(out)
+    doLast {
+        out.parentFile.mkdirs()
+        def sb = new StringBuilder()
+        int n = 0
+        if (src.exists()) {
+            src.eachFileRecurse(groovy.io.FileType.FILES) { f ->
+                def rel = src.toPath().relativize(f.toPath()).toString().replace('\\', '/')
+                if (!rel.startsWith('.') && !rel.endsWith('.gitkeep')) {
+                    sb.append(rel).append('\t').append(f.length()).append('\n')
+                    n++
+                }
+            }
+        }
+        out.text = sb.toString()
+        println "Assets del juego: ${n} archivos"
+    }
+}
+preBuild.dependsOn genRomfsIndex
