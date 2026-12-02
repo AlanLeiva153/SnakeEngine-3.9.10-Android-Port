@@ -1,0 +1,66 @@
+# Compila Snake Engine para Android y deja el .apk para descargar (pestana Actions > la ejecucion > Artifacts).
+# Se ejecuta solo al subir cambios, o a mano con "Run workflow".
+name: Compilar APK (Android)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Descargar el repositorio
+        uses: actions/checkout@v4
+        with:
+          lfs: true
+
+      - name: Revisar los assets
+        run: |
+          n=$(find assets -type f ! -name ".gitkeep" | wc -l)
+          echo "Archivos en assets/: $n"
+          if [ "$n" -eq 0 ]; then
+            echo "::warning::La carpeta assets/ esta vacia: el APK se compila, pero el juego no tendra nada que mostrar."
+          fi
+          # archivos de Git LFS sin descargar (solo el "puntero" de texto)
+          lfs=$(grep -rl --include=*.ogg --include=*.png --include=*.mp4 "^version https://git-lfs" assets 2>/dev/null | head -n 5 || true)
+          if [ -n "$lfs" ]; then
+            echo "::error::Hay archivos de Git LFS sin el contenido real (por ejemplo: $lfs). Sube los archivos de verdad."
+            exit 1
+          fi
+
+      - name: Instalar Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Instalar Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.7"
+
+      - name: Descargar librerias (SDL2, FreeType, Lua, ogg/vorbis, jansson)
+        run: bash tools/fetch_deps.sh
+
+      - name: Compilar el APK
+        run: |
+          NDK_VER=$(basename "$ANDROID_NDK_LATEST_HOME")
+          echo "NDK: $NDK_VER"
+          cd android
+          gradle assembleRelease --no-daemon --stacktrace -PndkVersion="$NDK_VER"
+
+      - name: Preparar el APK
+        run: |
+          mkdir -p salida
+          cp android/app/build/outputs/apk/release/*.apk salida/SnakeEngine.apk
+          ls -lh salida
+
+      - name: Subir el APK (descargalo abajo, en "Artifacts")
+        uses: actions/upload-artifact@v4
+        with:
+          name: SnakeEngine-Android-apk
+          path: salida/SnakeEngine.apk
+          retention-days: 30
