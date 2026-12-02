@@ -15,19 +15,37 @@ jobs:
       - name: Descargar el repositorio
         uses: actions/checkout@v4
         with:
-          lfs: true
+          lfs: false
 
-      - name: Revisar los assets
+      - name: Revisar los assets (y recuperar archivos de Git LFS)
         run: |
-          n=$(find assets -type f ! -name ".gitkeep" | wc -l)
+          n=$(find assets -type f ! -name ".gitkeep" ! -name "LEEME.txt" | wc -l)
           echo "Archivos en assets/: $n"
           if [ "$n" -eq 0 ]; then
             echo "::warning::La carpeta assets/ esta vacia: el APK se compila, pero el juego no tendra nada que mostrar."
           fi
-          # archivos de Git LFS sin descargar (solo el "puntero" de texto)
-          lfs=$(grep -rl --include=*.ogg --include=*.png --include=*.mp4 "^version https://git-lfs" assets 2>/dev/null | head -n 5 || true)
-          if [ -n "$lfs" ]; then
-            echo "::error::Hay archivos de Git LFS sin el contenido real (por ejemplo: $lfs). Sube los archivos de verdad."
+          # Primero los archivos de Git LFS de este repositorio (si fallan, no se detiene)
+          git lfs pull || echo "::warning::No se pudieron bajar algunos archivos de Git LFS de este repositorio."
+          # Archivos que son solo "punteros" de Git LFS (texto de ~130 bytes en lugar del archivo real).
+          # Se intenta bajar el archivo real del repositorio original de Snake Engine (misma ruta).
+          ORIG="https://media.githubusercontent.com/media/Snakyjoel/SnakeEngine/main"
+          faltan=0
+          while IFS= read -r -d '' f; do
+            if head -c 40 "$f" | grep -q "^version https://git-lfs"; then
+              size=$(grep "^size " "$f" | awk '{print $2}')
+              url="$ORIG/$(printf '%s' "$f" | sed 's/ /%20/g')"
+              if curl -fsSL --retry 3 -o "$f.tmp" "$url" && [ "$(stat -c %s "$f.tmp")" = "$size" ]; then
+                mv "$f.tmp" "$f"
+                echo "Recuperado de Snake Engine: $f"
+              else
+                rm -f "$f.tmp"
+                echo "::error::No se pudo recuperar: $f"
+                faltan=$((faltan+1))
+              fi
+            fi
+          done < <(find assets -type f -size -2k -print0)
+          if [ "$faltan" -gt 0 ]; then
+            echo "::error::Hay $faltan archivo(s) de Git LFS sin el contenido real. Sube los archivos de verdad (sin Git LFS)."
             exit 1
           fi
 
